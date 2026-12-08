@@ -1,0 +1,9 @@
+.superpowers/
+.gradle/
+build/
+*/build/
+local.properties
+__pycache__/
+*.pbf
+*.bin
+!app/src/test/resources/*.bin
