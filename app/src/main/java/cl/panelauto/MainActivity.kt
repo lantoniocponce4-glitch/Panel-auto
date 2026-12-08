@@ -265,7 +265,7 @@ class MainActivity : Activity(), LocationListener {
                     null
                 }
                 is DataDownloader.State.Downloading -> "Descargando mapa de Chile… ${s.percent}%"
-                is DataDownloader.State.Failed -> { downloader.retry(); "Sin internet: el mapa se descargará al conectar" }
+                is DataDownloader.State.Failed -> "Sin internet: reintentando la descarga del mapa cada minuto"
             }
         } catch (e: Exception) { "No se pudo descargar el mapa" }
         setMapMessage(msg)

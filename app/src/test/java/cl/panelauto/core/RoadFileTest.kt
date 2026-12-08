@@ -27,4 +27,12 @@ class RoadFileTest {
     fun farPointHasNoWays() {
         assertEquals(0, RoadFile(sampleFile()).waysNear(-30000000, -70000000).size)
     }
+
+    @Test
+    fun reverseCopyIsNotDrawn() {
+        val v = RoadFile(sampleFile()).waysNear(-33431000, -70631500).first { it.name == "Vuelta" }
+        assertTrue(v.oneway)
+        assertEquals(false, v.draw)
+        assertEquals(true, RoadFile(sampleFile()).waysNear(-33445000, -70655000).first().draw)
+    }
 }

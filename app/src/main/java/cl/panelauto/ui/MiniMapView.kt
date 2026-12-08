@@ -47,6 +47,7 @@ class MiniMapView(context: Context, private val radiusM: Double) : View(context)
         // Primero calles menores, después mayores encima.
         for (pass in 0..1) {
             for (way in ways) {
+                if (!way.draw) continue
                 val major = way.cls <= 3
                 if ((pass == 1) != major) continue
                 line.color = if (major) p.mapMajor else p.mapRoad

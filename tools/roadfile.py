@@ -29,6 +29,7 @@ class Way:
     turn_lanes: str
     lon: list = field(default_factory=list)
     lat: list = field(default_factory=list)
+    draw: bool = True   # False: copia en sentido contrario, no se dibuja en el mapa
 
 
 def parse_maxspeed(s: str) -> int:
@@ -93,14 +94,14 @@ def write_file(path, ways):
         for c, runs in _split_by_cell(w).items():
             for rl, rt in runs:
                 cells.setdefault(c, []).append(Way(w.cls, w.oneway, w.lanes, w.maxspeed,
-                                                   w.name, w.turn_lanes, rl, rt))
+                                                   w.name, w.turn_lanes, rl, rt, w.draw))
     keys = sorted(cells, key=lambda c: (c[1], c[0]))
     blobs = []
     for c in keys:
         ws = cells[c][:65535]
         parts = [struct.pack("<H", len(ws))]
         for w in ws:
-            parts.append(struct.pack("<BBBB", w.cls, 1 if w.oneway else 0, min(w.lanes, 255), w.maxspeed))
+            parts.append(struct.pack("<BBBB", w.cls, (1 if w.oneway else 0) | (0 if w.draw else 2), min(w.lanes, 255), w.maxspeed))
             parts.append(_enc_str(w.name))
             parts.append(_enc_str(w.turn_lanes))
             n = min(len(w.lon), 65535)
@@ -142,6 +143,6 @@ def read_file(path):
                 dx, dy = struct.unpack_from("<hh", data, p); p += 4
                 x += dx; y += dy
                 lon.append(x); lat.append(y)
-            ways.append(Way(cls, bool(flags & 1), lanes, ms, name, turn, lon, lat))
+            ways.append(Way(cls, bool(flags & 1), lanes, ms, name, turn, lon, lat, not (flags & 2)))
         out[(cx, cy)] = ways
     return out

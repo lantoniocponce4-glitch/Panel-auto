@@ -86,3 +86,37 @@ def test_build_from_osm(tmp_path):
     assert (w.cls, w.name, w.lanes, w.maxspeed, w.oneway) == (3, "Alameda", 4, 50, True)
     assert w.turn_lanes == "left|through|through|right"
     assert (w.lon[0], w.lat[0]) == (-70660100, -33450100)
+
+
+TWO_WAY_XML = """<?xml version='1.0' encoding='UTF-8'?>
+<osm version="0.6">
+ <node id="1" lat="-33.4501" lon="-70.6601"/>
+ <node id="2" lat="-33.4501" lon="-70.6609"/>
+ <node id="3" lat="-33.4505" lon="-70.6601"/>
+ <node id="4" lat="-33.4505" lon="-70.6609"/>
+ <way id="20"><nd ref="1"/><nd ref="2"/>
+  <tag k="highway" v="secondary"/><tag k="name" v="Doble"/><tag k="lanes" v="4"/>
+  <tag k="lanes:forward" v="3"/><tag k="turn:lanes:forward" v="left|through|through"/>
+  <tag k="turn:lanes:backward" v="through|right"/>
+ </way>
+ <way id="21"><nd ref="3"/><nd ref="4"/><tag k="highway" v="residential"/><tag k="name" v="Simple"/><tag k="lanes" v="2"/></way>
+</osm>
+"""
+
+
+def test_two_way_lanes_split_by_direction(tmp_path):
+    from build_roads import build
+    src = tmp_path / "in.osm"
+    src.write_text(TWO_WAY_XML)
+    out = tmp_path / "out.bin"
+    build(str(src), str(out))
+    ways = [w for ws in read_file(str(out)).values() for w in ws]
+    doble = [w for w in ways if w.name == "Doble"]
+    assert len(doble) == 2 and all(w.oneway for w in doble)
+    fwd = [w for w in doble if w.lon[0] == -70660100][0]
+    back = [w for w in doble if w.lon[0] == -70660900][0]
+    assert (fwd.lanes, fwd.turn_lanes, fwd.draw) == (3, "left|through|through", True)
+    assert (back.lanes, back.turn_lanes, back.draw) == (1, "through|right", False)
+    simple = [w for w in ways if w.name == "Simple"]
+    assert len(simple) == 2 and [w.lanes for w in simple] == [1, 1]
+    assert sorted(w.draw for w in simple) == [False, True]

@@ -15,6 +15,8 @@ class Way(
     val turnLanes: String,
     val lon: IntArray,
     val lat: IntArray,
+    /** False: copia en sentido contrario de una calle de doble sentido; no se dibuja. */
+    val draw: Boolean = true,
 )
 
 /** Lector de chile-roads.bin (formato en tools/roadfile.py). */
@@ -80,7 +82,7 @@ class RoadFile(file: File) {
             val lon = IntArray(np); val lat = IntArray(np)
             lon[0] = b.int; lat[0] = b.int
             for (i in 1 until np) { lon[i] = lon[i - 1] + b.short; lat[i] = lat[i - 1] + b.short }
-            ways.add(Way(cls, flags and 1 == 1, lanes, ms, name, turn, lon, lat))
+            ways.add(Way(cls, flags and 1 == 1, lanes, ms, name, turn, lon, lat, flags and 2 == 0))
         }
         synchronized(cache) { cache[k] = ways }
         return ways
