@@ -1,0 +1,35 @@
+name: Datos de Chile
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["tools/**", ".github/workflows/data.yml"]
+  schedule:
+    - cron: "17 7 1 * *"   # día 1 de cada mes
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r tools/requirements.txt
+      - run: python -m pytest tools -q
+      - name: Descargar OSM Chile
+        run: curl -fL -o chile.osm.pbf https://download.geofabrik.de/south-america/chile-latest.osm.pbf
+      - name: Generar chile-roads.bin
+        run: |
+          cd tools && python build_roads.py ../chile.osm.pbf ../chile-roads.bin
+          ls -lh ../chile-roads.bin
+      - name: Publicar en release "datos"
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release view datos >/dev/null 2>&1 || gh release create datos --title "Mapa de Chile" --notes "Calles, pistas y límites de OpenStreetMap (© colaboradores de OpenStreetMap, ODbL)."
+          gh release upload datos chile-roads.bin --clobber
