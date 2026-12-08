@@ -6,7 +6,6 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Color
-import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.location.Location
 import android.location.LocationListener
@@ -15,15 +14,11 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
-import android.text.TextUtils
 import android.util.TypedValue
-import android.view.Gravity
 import android.view.View
 import android.view.WindowManager
 import android.widget.FrameLayout
-import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.TextView
 import cl.panelauto.core.Arrow
 import cl.panelauto.core.RoadFile
 import cl.panelauto.core.RoadMatcher
@@ -33,11 +28,13 @@ import cl.panelauto.core.TurnLanes
 import cl.panelauto.core.Way
 import cl.panelauto.data.DataDownloader
 import cl.panelauto.media.MediaControl
-import cl.panelauto.ui.IconButton
+import cl.panelauto.media.NowPlaying
+import cl.panelauto.ui.DockView
+import cl.panelauto.ui.GaugeView
 import cl.panelauto.ui.MiniMapView
+import cl.panelauto.ui.MusicView
 import cl.panelauto.ui.Palette
 import cl.panelauto.ui.RoadView
-import cl.panelauto.ui.SpeedView
 import java.util.concurrent.Executors
 
 class MainActivity : Activity(), LocationListener {
@@ -45,19 +42,12 @@ class MainActivity : Activity(), LocationListener {
     private val worker = Executors.newSingleThreadExecutor()
 
     private lateinit var road: RoadView
-    private lateinit var speedView: SpeedView
+    private lateinit var speedView: GaugeView
     private lateinit var miniMap: MiniMapView
     private lateinit var fullMap: MiniMapView
-    private lateinit var titleText: TextView
-    private lateinit var artistText: TextView
-    private lateinit var musicLabel: TextView
-    private lateinit var permButton: TextView
+    private lateinit var musicView: MusicView
+    private lateinit var dock: DockView
     private lateinit var root: FrameLayout
-    private lateinit var leftCol: LinearLayout
-    private lateinit var rightCol: LinearLayout
-    private lateinit var bar: LinearLayout
-    private val iconButtons = ArrayList<IconButton>()
-    private val barLabels = ArrayList<TextView>()
 
     private lateinit var media: MediaControl
     private lateinit var downloader: DataDownloader
@@ -74,7 +64,7 @@ class MainActivity : Activity(), LocationListener {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        media = MediaControl(this) { title, artist -> main.post { showSong(title, artist) } }
+        media = MediaControl(this) { np -> main.post { musicView.setNowPlaying(np) } }
         downloader = DataDownloader(this)
         buildUi()
         applyPalette(Palette.NIGHT)
@@ -86,130 +76,75 @@ class MainActivity : Activity(), LocationListener {
 
     private fun buildUi() {
         root = FrameLayout(this)
-        val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val gap = dp(12f).toInt()
+        val column = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(gap, gap, gap, gap) }
         val top = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
 
-        // Izquierda: música
-        leftCol = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(14f).toInt(), dp(10f).toInt(), dp(10f).toInt(), dp(10f).toInt())
+        musicView = MusicView(this).apply {
+            onPrev = { media.previous() }; onPlayPause = { media.playPause() }; onNext = { media.next() }
+            onAskPermission = { try { startActivity(media.permissionIntent()) } catch (_: Exception) {} }
         }
-        musicLabel = TextView(this).apply { text = "MÚSICA"; setTextSize(TypedValue.COMPLEX_UNIT_SP, 13f); letterSpacing = 0.1f }
-        titleText = TextView(this).apply {
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 22f); typeface = Typeface.DEFAULT_BOLD
-            maxLines = 2; ellipsize = TextUtils.TruncateAt.END
-        }
-        artistText = TextView(this).apply { setTextSize(TypedValue.COMPLEX_UNIT_SP, 16f); maxLines = 1; ellipsize = TextUtils.TruncateAt.END }
-        val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
-        for ((icon, action) in listOf(
-            IconButton.Icon.PREV to { media.previous() },
-            IconButton.Icon.PLAY_PAUSE to { media.playPause() },
-            IconButton.Icon.NEXT to { media.next() },
-        )) {
-            val b = IconButton(this, icon).apply { setOnClickListener { action() } }
-            iconButtons.add(b)
-            controls.addView(b, LinearLayout.LayoutParams(0, dp(72f).toInt(), 1f))
-        }
-        permButton = TextView(this).apply {
-            text = "Permitir ver canción"
-            setTextSize(TypedValue.COMPLEX_UNIT_SP, 14f)
-            setPadding(dp(10f).toInt(), dp(8f).toInt(), dp(10f).toInt(), dp(8f).toInt())
-            gravity = Gravity.CENTER
-            setOnClickListener { try { startActivity(media.permissionIntent()) } catch (_: Exception) {} }
-        }
-        leftCol.addView(musicLabel)
-        leftCol.addView(titleText, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6f).toInt() })
-        leftCol.addView(artistText)
-        leftCol.addView(controls, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14f).toInt() })
-        leftCol.addView(permButton, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(10f).toInt() })
-
-        // Centro: carretera
         road = RoadView(this)
+        val rightCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        speedView = GaugeView(this)
+        miniMap = MiniMapView(this, radiusM = 180.0, big = false).apply { setOnClickListener { fullMap.visibility = View.VISIBLE } }
+        rightCol.addView(speedView, LinearLayout.LayoutParams(-1, 0, 0.46f))
+        rightCol.addView(miniMap, LinearLayout.LayoutParams(-1, 0, 0.54f).apply { topMargin = gap })
 
-        // Derecha: velocidad + mini mapa
-        rightCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
-        speedView = SpeedView(this)
-        miniMap = MiniMapView(this, radiusM = 180.0).apply { setOnClickListener { fullMap.visibility = View.VISIBLE } }
-        rightCol.addView(speedView, LinearLayout.LayoutParams(-1, 0, 0.42f))
-        rightCol.addView(miniMap, LinearLayout.LayoutParams(-1, 0, 0.58f).apply {
-            val m = dp(8f).toInt(); setMargins(m, 0, m, m)
-        })
+        top.addView(musicView, LinearLayout.LayoutParams(0, -1, 300f))
+        top.addView(road, LinearLayout.LayoutParams(0, -1, 560f).apply { leftMargin = gap; rightMargin = gap })
+        top.addView(rightCol, LinearLayout.LayoutParams(0, -1, 356f))
 
-        top.addView(leftCol, LinearLayout.LayoutParams(0, -1, 0.25f))
-        top.addView(road, LinearLayout.LayoutParams(0, -1, 0.45f))
-        top.addView(rightCol, LinearLayout.LayoutParams(0, -1, 0.30f))
-
-        // Abajo: accesos directos
-        bar = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL }
-        buildShortcuts()
+        dock = DockView(this)
+        dock.items = buildShortcuts()
 
         column.addView(top, LinearLayout.LayoutParams(-1, 0, 1f))
-        column.addView(bar, LinearLayout.LayoutParams(-1, dp(84f).toInt()))
+        column.addView(dock, LinearLayout.LayoutParams(-1, dp(74f).toInt()).apply { topMargin = gap })
         root.addView(column, FrameLayout.LayoutParams(-1, -1))
 
-        fullMap = MiniMapView(this, radiusM = 600.0).apply {
+        fullMap = MiniMapView(this, radiusM = 600.0, big = true).apply {
             visibility = View.GONE
             setOnClickListener { visibility = View.GONE }
         }
         root.addView(fullMap, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
-        showSong("", "")
     }
 
-    private data class Shortcut(val label: String, val intent: Intent, val icon: android.graphics.drawable.Drawable?)
-
-    private fun buildShortcuts() {
-        val wanted = listOf("youtube", "radio", "screen mirroring", "maps", "bluetooth", "música")
+    private fun buildShortcuts(): List<DockView.Item> {
         val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
         val apps = try { packageManager.queryIntentActivities(launcher, 0) } catch (_: Exception) { emptyList() }
-        val found = ArrayList<Shortcut>()
-        for (w in wanted) {
-            val ri = apps.firstOrNull { it.loadLabel(packageManager).toString().lowercase() == w && it.activityInfo.packageName != packageName }
-                ?: apps.firstOrNull { it.loadLabel(packageManager).toString().lowercase().startsWith(w) && it.activityInfo.packageName != packageName }
-                ?: continue
+        fun find(names: List<String>) = names.firstNotNullOfOrNull { n ->
+            apps.firstOrNull { it.activityInfo.packageName != packageName && it.loadLabel(packageManager).toString().lowercase() == n }
+                ?: apps.firstOrNull { it.activityInfo.packageName != packageName && it.loadLabel(packageManager).toString().lowercase().startsWith(n) }
+        }
+        data class Spec(val label: String, val names: List<String>, val glyph: DockView.Glyph, val c1: Int, val c2: Int)
+        val specs = listOf(
+            Spec("YouTube", listOf("youtube"), DockView.Glyph.VIDEO, Color.rgb(255, 90, 95), Color.rgb(179, 18, 58)),
+            Spec("Radio", listOf("radio", "airadio", "fm"), DockView.Glyph.RADIO, Color.rgb(255, 184, 77), Color.rgb(224, 102, 26)),
+            Spec("Maps", listOf("maps", "mapas"), DockView.Glyph.MAP, Color.rgb(76, 208, 138), Color.rgb(20, 135, 90)),
+            Spec("Teléfono", listOf("bluetooth", "teléfono", "telefono", "phone"), DockView.Glyph.PHONE, Color.rgb(90, 169, 255), Color.rgb(35, 80, 216)),
+            Spec("Música", listOf("música", "musica", "music"), DockView.Glyph.MUSIC, Color.rgb(255, 111, 165), Color.rgb(161, 42, 140)),
+        )
+        val items = ArrayList<DockView.Item>()
+        for (sp in specs) {
+            val ri = find(sp.names) ?: continue
             val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-                .setClassName(ri.activityInfo.packageName, ri.activityInfo.name)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-            found.add(Shortcut(ri.loadLabel(packageManager).toString(), intent, ri.loadIcon(packageManager)))
+                .setClassName(ri.activityInfo.packageName, ri.activityInfo.name).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            items.add(DockView.Item(sp.label, "Abrir", ri.loadIcon(packageManager), sp.glyph, sp.c1, sp.c2) {
+                try { startActivity(intent) } catch (_: Exception) {}
+            })
         }
         val home = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_HOME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        found.add(Shortcut("Inicio", home, null))
-        for (s in found) {
-            val item = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER
-                isClickable = true
-                setOnClickListener { try { startActivity(s.intent) } catch (_: Exception) {} }
-            }
-            if (s.icon != null) item.addView(ImageView(this).apply { setImageDrawable(s.icon) }, LinearLayout.LayoutParams(dp(40f).toInt(), dp(40f).toInt()))
-            val t = TextView(this).apply {
-                text = s.label; setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f); setPadding(dp(8f).toInt(), 0, 0, 0)
-                maxLines = 1; ellipsize = TextUtils.TruncateAt.END
-            }
-            barLabels.add(t)
-            item.addView(t)
-            bar.addView(item, LinearLayout.LayoutParams(0, -1, 1f))
-        }
+        items.add(DockView.Item("Inicio", "Pantalla radio", null, DockView.Glyph.HOME, Color.rgb(139, 151, 173), Color.rgb(62, 71, 89)) {
+            try { startActivity(home) } catch (_: Exception) {}
+        })
+        return items
     }
 
     private fun applyPalette(p: Palette) {
-        palette = p
-        root.setBackgroundColor(p.bg)
-        leftCol.setBackgroundColor(p.panel)
-        rightCol.setBackgroundColor(p.panel)
-        bar.setBackgroundColor(p.panel)
+        root.background = GradientDrawable(GradientDrawable.Orientation.TL_BR, intArrayOf(p.bgTop, p.bgBottom))
         road.palette = p; speedView.palette = p; miniMap.palette = p; fullMap.palette = p
-        iconButtons.forEach { it.palette = p }
-        musicLabel.setTextColor(p.dim); titleText.setTextColor(p.text); artistText.setTextColor(p.dim)
-        barLabels.forEach { it.setTextColor(p.text) }
-        permButton.setTextColor(Color.WHITE)
-        permButton.background = GradientDrawable().apply { setColor(p.accent); cornerRadius = dp(10f) }
-    }
-
-    private fun showSong(title: String, artist: String) {
-        titleText.text = title.ifEmpty { "Bluetooth" }
-        artistText.text = artist
-        permButton.visibility = if (media.hasPermission()) View.GONE else View.VISIBLE
+        musicView.palette = p; dock.palette = p
     }
 
     // ---------- Ciclo de vida ----------
@@ -217,6 +152,7 @@ class MainActivity : Activity(), LocationListener {
     override fun onResume() {
         super.onResume()
         media.stop(); media.start()
+        musicView.hasPermission = media.hasPermission()
         startGps()
         main.post(ticker)
     }

@@ -16,7 +16,7 @@ import android.provider.Settings
 import android.view.KeyEvent
 
 /** Canción actual y botones de música. Los botones funcionan aunque no haya permiso para leer la canción. */
-class MediaControl(private val ctx: Context, private val onChange: (title: String, artist: String) -> Unit) {
+class MediaControl(private val ctx: Context, private val onChange: (NowPlaying) -> Unit) {
     private val main = Handler(Looper.getMainLooper())
     private var controller: MediaController? = null
     private var manager: MediaSessionManager? = null
@@ -70,11 +70,18 @@ class MediaControl(private val ctx: Context, private val onChange: (title: Strin
 
     private fun publish() {
         val md = controller?.metadata
+        val st = controller?.playbackState
         val title = md?.getString(MediaMetadata.METADATA_KEY_TITLE).orEmpty()
         val artist = md?.getString(MediaMetadata.METADATA_KEY_ARTIST)
             ?: md?.getString(MediaMetadata.METADATA_KEY_ALBUM_ARTIST).orEmpty()
-        onChange(title, artist)
+        val duration = md?.getLong(MediaMetadata.METADATA_KEY_DURATION) ?: 0L
+        val playing = st?.state == PlaybackState.STATE_PLAYING
+        val pos = st?.position ?: -1L
+        val updated = st?.lastPositionUpdateTime?.takeIf { it > 0 } ?: SystemClock.elapsedRealtime()
+        onChange(NowPlaying(title, artist, playing, pos, duration, updated))
     }
+
+    fun isPlaying(): Boolean = controller?.playbackState?.state == PlaybackState.STATE_PLAYING
 
     fun previous() = controller?.transportControls?.skipToPrevious() ?: key(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
     fun next() = controller?.transportControls?.skipToNext() ?: key(KeyEvent.KEYCODE_MEDIA_NEXT)

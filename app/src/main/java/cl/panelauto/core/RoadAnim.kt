@@ -10,4 +10,11 @@ object RoadAnim {
         val p = (phase + cycles) % 1.0
         return if (p < 0) p + 1 else p
     }
+
+    /** Metros recorridos: suma la distancia del cuadro a la velocidad real. */
+    fun distance(meters: Double, speedKmh: Int, dtMs: Long): Double = meters + speedKmh / 3.6 * dtMs / 1000.0
+
+    /** Fracción del arco del velocímetro (0..1). */
+    fun gaugeFraction(speedKmh: Int?, maxKmh: Int): Double =
+        if (speedKmh == null || speedKmh <= 0) 0.0 else minOf(1.0, speedKmh.toDouble() / maxKmh)
 }

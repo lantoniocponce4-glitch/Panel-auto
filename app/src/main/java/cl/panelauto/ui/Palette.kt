@@ -3,24 +3,36 @@ package cl.panelauto.ui
 import android.graphics.Color
 
 class Palette(
-    val bg: Int, val panel: Int, val text: Int, val dim: Int, val accent: Int,
-    val road: Int, val roadEdge: Int, val lane: Int, val sky: Int,
+    val night: Boolean,
+    val bgTop: Int, val bgBottom: Int,
+    val panelTop: Int, val panelBottom: Int, val panelStroke: Int,
+    val text: Int, val dim: Int, val accent: Int, val accent2: Int,
+    val skyTop: Int, val skyMid: Int, val skyHorizon: Int, val city: Int, val ground: Int,
+    val asphaltFar: Int, val asphaltNear: Int,
     val mapBg: Int, val mapRoad: Int, val mapMajor: Int,
 ) {
     companion object {
+        val RED = Color.rgb(255, 59, 48)
+        val AMBER = Color.rgb(255, 176, 32)
         val NIGHT = Palette(
-            bg = Color.rgb(8, 11, 18), panel = Color.rgb(18, 24, 36), text = Color.WHITE,
-            dim = Color.rgb(140, 150, 170), accent = Color.rgb(61, 169, 252),
-            road = Color.rgb(34, 38, 48), roadEdge = Color.rgb(200, 205, 215), lane = Color.rgb(230, 232, 240),
-            sky = Color.rgb(14, 20, 34), mapBg = Color.rgb(16, 22, 32), mapRoad = Color.rgb(70, 80, 100),
-            mapMajor = Color.rgb(200, 170, 90),
+            night = true,
+            bgTop = Color.rgb(10, 15, 26), bgBottom = Color.rgb(3, 5, 10),
+            panelTop = Color.argb(235, 28, 36, 52), panelBottom = Color.argb(235, 14, 19, 30), panelStroke = Color.argb(18, 255, 255, 255),
+            text = Color.rgb(244, 246, 251), dim = Color.rgb(139, 149, 168), accent = Color.rgb(61, 169, 252), accent2 = Color.rgb(123, 92, 255),
+            skyTop = Color.rgb(7, 11, 22), skyMid = Color.rgb(22, 33, 58), skyHorizon = Color.rgb(42, 53, 84),
+            city = Color.rgb(13, 19, 34), ground = Color.rgb(15, 20, 29),
+            asphaltFar = Color.rgb(26, 31, 41), asphaltNear = Color.rgb(43, 49, 61),
+            mapBg = Color.rgb(11, 17, 28), mapRoad = Color.rgb(46, 58, 82), mapMajor = Color.rgb(201, 162, 83),
         )
         val DAY = Palette(
-            bg = Color.rgb(226, 231, 238), panel = Color.rgb(245, 247, 250), text = Color.rgb(20, 24, 32),
-            dim = Color.rgb(95, 105, 120), accent = Color.rgb(0, 110, 210),
-            road = Color.rgb(90, 96, 108), roadEdge = Color.WHITE, lane = Color.WHITE,
-            sky = Color.rgb(170, 200, 230), mapBg = Color.rgb(236, 238, 232), mapRoad = Color.rgb(255, 255, 255),
-            mapMajor = Color.rgb(250, 200, 80),
+            night = false,
+            bgTop = Color.rgb(32, 40, 56), bgBottom = Color.rgb(18, 24, 36),
+            panelTop = Color.argb(240, 44, 54, 74), panelBottom = Color.argb(240, 28, 36, 52), panelStroke = Color.argb(26, 255, 255, 255),
+            text = Color.rgb(248, 250, 253), dim = Color.rgb(170, 180, 198), accent = Color.rgb(61, 169, 252), accent2 = Color.rgb(123, 92, 255),
+            skyTop = Color.rgb(76, 140, 214), skyMid = Color.rgb(140, 190, 235), skyHorizon = Color.rgb(205, 226, 245),
+            city = Color.rgb(120, 140, 170), ground = Color.rgb(96, 110, 96),
+            asphaltFar = Color.rgb(88, 94, 104), asphaltNear = Color.rgb(66, 72, 82),
+            mapBg = Color.rgb(30, 40, 56), mapRoad = Color.rgb(78, 94, 124), mapMajor = Color.rgb(222, 182, 98),
         )
     }
 }
